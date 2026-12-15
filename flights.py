@@ -1,41 +1,45 @@
-from urllib.parse import quote
+import requests
+import json
 
-DESTINATIONS = [
-    "Medellin",
-    "Cartagena",
-    "Santa Marta",
-    "Cali",
-    "San Andres",
-    "Barranquilla",
-    "Bucaramanga",
-    "Pereira",
-    "Leticia",
-    "Madrid",
-    "Paris",
-    "London",
-    "Rome",
-    "New York",
-    "Miami",
-    "Mexico City",
-    "Buenos Aires",
-    "Sao Paulo",
-    "Tokyo",
-    "Sydney"
-]
+URL = "https://mcp.octotrip.app/flights/mcp"
 
-def flight_search_links():
-    links = []
+def buscar_vuelo_prueba():
+    datos = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "search",
+            "arguments": {
+                "origin": "BOG",
+                "destination": "MDE",
+                "departure_date": "2027-01-15",
+                "return_date": "2027-01-22",
+                "adults": 1,
+                "trip_class": "Y",
+                "currency": "COP",
+                "locale": "es"
+            }
+        }
+    }
 
-    for destination in DESTINATIONS:
-        query = quote(
-            f"flights from Bogota to {destination} round trip"
-        )
+    respuesta = requests.post(
+        URL,
+        json=datos,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream"
+        },
+        timeout=60
+    )
 
-        url = (
-            "https://www.google.com/travel/flights?q="
-            + query
-        )
+    respuesta.raise_for_status()
 
-        links.append((destination, url))
+    for linea in respuesta.text.splitlines():
+        if linea.startswith("data:"):
+            resultado = json.loads(linea[5:].strip())
+            contenido = resultado.get("result", {}).get("content", [])
+            if contenido:
+                return contenido[0].get("text", "Sin resultados")
 
-    return links
+    return respuesta.text
