@@ -1,12 +1,45 @@
+
 import requests
 import json
 
 URL = "https://mcp.octotrip.app/flights/mcp"
 
+HEADERS = {
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/event-stream"
+}
+
+def consultar(datos):
+    r = requests.post(URL, json=datos, headers=HEADERS, timeout=60)
+    r.raise_for_status()
+
+    for linea in r.text.splitlines():
+        if linea.startswith("data:"):
+            return json.loads(linea[5:].strip())
+
+    return r.json()
+
 def buscar_vuelo_prueba():
-    datos = {
+    consultar({
         "jsonrpc": "2.0",
         "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {"name": "Jarvis", "version": "1.0"}
+        }
+    })
+
+    consultar({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list"
+    })
+
+    resultado = consultar({
+        "jsonrpc": "2.0",
+        "id": 3,
         "method": "tools/call",
         "params": {
             "name": "search",
@@ -21,25 +54,6 @@ def buscar_vuelo_prueba():
                 "locale": "es"
             }
         }
-    }
+    })
 
-    respuesta = requests.post(
-        URL,
-        json=datos,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream"
-        },
-        timeout=60
-    )
-
-    respuesta.raise_for_status()
-
-    for linea in respuesta.text.splitlines():
-        if linea.startswith("data:"):
-            resultado = json.loads(linea[5:].strip())
-            contenido = resultado.get("result", {}).get("content", [])
-            if contenido:
-                return contenido[0].get("text", "Sin resultados")
-
-    return respuesta.text
+    return json.dumps(resultado, ensure_ascii=False, indent=2)
